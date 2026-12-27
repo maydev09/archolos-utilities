@@ -37,6 +37,22 @@ chmod +x ArcholosJournal.AppImage
 
 Potrzebujesz 64-bitowego systemu.
 
+### Skąd wiadomo, że plik powstał z tego kodu?
+
+Pliki buduje i publikuje GitHub Actions, a nie autor na swoim komputerze.
+Od wersji 1.0.1 każdy plik ma też
+[poświadczenie](https://github.com/maydev09/archolos-utilities/attestations)
+z podpisem, który wiąże go z tym repozytorium i konkretnym commitem.
+Sprawdzisz je za pomocą [GitHub CLI](https://cli.github.com/):
+
+```sh
+gh attestation verify ArcholosJournal.exe --repo maydev09/archolos-utilities
+```
+
+Dla wersji na Linuksa podaj `ArcholosJournal.AppImage`. Podmieniony plik nie
+przejdzie sprawdzenia. Poświadczenie mówi, skąd pochodzi plik, a sam kod możesz
+przejrzeć w tym repozytorium.
+
 ### Jak używać
 
 1. Uruchom program. Jeśli nie znajdzie gry, kliknij **Wybierz…** i wskaż jej
@@ -99,8 +115,8 @@ python3 tools/build.py
 Polecenia najlepiej uruchomić w środowisku wirtualnym. Wynik trafia do `dist/`:
 na Windows powstaje EXE, na Linuksie AppImage. AppImage zbudowany lokalnie może
 nie działać na starszych dystrybucjach, dlatego wydania buduje GitHub Actions
-na Ubuntu 22.04. Wypchnięcie tagu, np. `v1.2.3`, uruchamia testy i publikuje
-nowe wydanie.
+na Ubuntu 22.04. Wypchnięcie tagu, np. `v1.2.3`, uruchamia testy, podpisuje
+pliki poświadczeniem i publikuje nowe wydanie.
 
 ### Jak działa odczyt
 
