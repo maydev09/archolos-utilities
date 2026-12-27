@@ -11,3 +11,8 @@ __pycache__/
 *.exe
 *.dll
 *.txt
+
+/build/
+/dist/
+*.spec
+!requirements-build.txt

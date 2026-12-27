@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Dziennik Archolos
+Comment=Czytnik dziennika z zapisów Kronik Myrtany
+Exec=ArcholosJournal
+Icon=archolos-journal
+Terminal=false
+Categories=Utility;
+StartupWMClass=ArcholosJournal

@@ -1,20 +1,30 @@
-"""Lokalny odczyt zapisów i polskich tekstów Kronik Myrtany."""
+"""Read Chronicles of Myrtana: Archolos saves and Polish journal texts."""
 
 import os
 import re
+import shutil
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 SCRIPTS = Path("Data/KM_ScriptsPL.mod")
 MODES = {
     "saves_thechroniclesofmyrtana_motd": "Standard",
     "saves_thechroniclesofmyrtana_motd_hardcore": "Hardcore",
 }
-GROUPS = ("Aktywne", "Ukończone", "Nieudane", "Anulowane", "Notatki", "Pozostałe")
+# Group ids in display order with their Polish labels.
+GROUPS = {
+    "active": "Aktywne",
+    "completed": "Ukończone",
+    "failed": "Nieudane",
+    "cancelled": "Anulowane",
+    "notes": "Notatki",
+    "other": "Pozostałe",
+}
+# TOPICSTATUS values used by the game.
+STATUS_GROUPS = {1: "active", 2: "completed", 3: "failed", 4: "cancelled"}
 CONFIG = Path(os.getenv("APPDATA") or os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
-SETTINGS = CONFIG / "dziennik-archolos" / "folder.txt"
+SETTINGS = CONFIG / "archolos-journal" / "game_folder.txt"
 
 
 def steam_roots():
@@ -83,7 +93,7 @@ def list_saves(game):
     for location, mode in MODES.items():
         for info in (game / location).glob("*/SAVEINFO.SAV"):
             slot = info.parent
-            # Katalog current zmienia się także po wczytaniu starego zapisu.
+            # The "current" folder also changes when an old save is loaded.
             if not re.fullmatch(r"savegame\d+|quicksave", slot.name, re.I):
                 continue
             try:
@@ -136,11 +146,11 @@ def raw_topics(slot):
         if n < 0 or n != int(field("LOGMANAGERENTRYCOUNT=int:")):
             raise ValueError(f"Niezgodna liczba wpisów w {title}")
         entries = [field("ENTRYDESCRIPTION=string:") for _ in range(n)]
-        group = GROUPS[status - 1] if 1 <= status <= 4 else "Pozostałe"
-        yield title, "Notatki" if section == 1 else group, entries
+        group = "notes" if section == 1 else STATUS_GROUPS.get(status, "other")
+        yield title, group, entries
 
 
-# W sprawdzonej wersji skryptów po nazwie symbolu i LF występuje 28 bajtów metadanych.
+# In the tested script version, 28 bytes of metadata follow the symbol name and LF.
 SYMBOL = re.compile(rb"\x01\x00\x00\x00((?:TOPIC|LOG)_[A-Z0-9_]+)\n.{28}([^\r\n\x00]+)\r?\n", re.S)
 
 
@@ -158,7 +168,7 @@ def read_journal(game, save):
     def translate(s):
         return texts.get(s, s).replace(r"\n", "\n").strip()
 
-    # Sejw przechowuje wpisy od najnowszego. UI i eksport czytają je chronologicznie.
+    # Saves store the newest entry first. The UI and export use chronological order.
     result = [Topic(key, translate(key), group, tuple(map(translate, reversed(entries))))
               for key, group, entries in topics]
     return result, keys - texts.keys()
@@ -168,18 +178,22 @@ def export_txt(path, save, topics):
     if path.suffix.lower() != ".txt":
         raise ValueError("Wybierz nazwę pliku z rozszerzeniem .txt.")
     lines = ["KRONIKI MYRTANY — DZIENNIK", save.label, "Wpisy od najstarszego do najnowszego."]
-    for group in GROUPS:
+    for group, label in GROUPS.items():
         items = [t for t in topics if t.group == group]
         if items:
-            lines.extend(["", "=" * 60, f"{group.upper()} ({len(items)})", "=" * 60])
+            lines.extend(["", "=" * 60, f"{label.upper()} ({len(items)})", "=" * 60])
         for topic in items:
             lines.extend(["", topic.title, "─" * len(topic.title)])
             for entry in topic.entries:
                 lines.extend(["", "• " + entry.replace("\n", "\n  ")])
-    with NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
+    # Plain open() applies the default permissions, tempfile would restrict them to the owner.
+    tmp = path.with_name(f".archolos-journal-{os.getpid()}.tmp")
+    f = open(tmp, "x", encoding="utf-8")
     try:
-        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with f:
+            f.write("\n".join(lines) + "\n")
+        if path.exists():
+            shutil.copymode(path, tmp)
         tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)

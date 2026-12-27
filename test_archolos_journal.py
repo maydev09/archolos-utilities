@@ -1,11 +1,11 @@
-"""Testy używają wyłącznie małych, sztucznych danych."""
+"""The tests only use small synthetic data."""
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import archolos as game
+import archolos_saves as game
 
 
 class JournalTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class JournalTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.game = self.root / "Gry Łódź/steamapps/common/TheChroniclesOfMyrtana"
         self.standard, self.hardcore = [self.game / mode for mode in game.MODES]
-        config = patch.object(game, "SETTINGS", self.root / "config/folder.txt")
+        config = patch.object(game, "SETTINGS", self.root / "config/game_folder.txt")
         config.start()
         self.addCleanup(config.stop)
         data = self.game / game.SCRIPTS
@@ -74,22 +74,36 @@ class JournalTests(unittest.TestCase):
             game.export_txt(source, save, topics)
         self.assertEqual(source.read_bytes(), original)
 
+    @unittest.skipIf(os.name == "nt", "File permissions only apply to POSIX")
+    def test_export_permissions(self):
+        self.make_save(self.standard / "savegame1", 1)
+        save, = game.list_saves(self.game)
+        output = self.root / "test.txt"
+        old_umask = os.umask(0o022)
+        self.addCleanup(os.umask, old_umask)
+        game.export_txt(output, save, [])
+        self.assertEqual(output.stat().st_mode & 0o777, 0o644)
+        output.chmod(0o600)
+        game.export_txt(output, save, [])
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(list(self.root.glob(".archolos-journal-*")), [])
+
     def test_interrupted_save(self):
         slot = self.make_save(self.standard / "savegame1", 1)
         (slot / "SAVEDAT.SAV").write_bytes(b"LOGMANAGERTOPICCOUNT=int:1")
         with self.assertRaises(ValueError):
             game.read_journal(self.game, game.list_saves(self.game)[0])
 
-    @unittest.skipUnless(os.getenv("TEST_GUI"), "Ustaw TEST_GUI=1, aby sprawdzić okno")
+    @unittest.skipUnless(os.getenv("TEST_GUI"), "Set TEST_GUI=1 to test the window")
     def test_window(self):
         import tkinter as tk
-        import dziennik
+        import archolos_journal
         window = tk.Tk()
         self.addCleanup(window.destroy)
         with patch.object(game, "find_game", return_value=None):
-            app = dziennik.Journal(window)
+            app = archolos_journal.Journal(window)
             self.assertTrue(app.export.instate(["disabled"]))
-        with patch.object(dziennik.filedialog, "askdirectory", return_value=str(self.game)):
+        with patch.object(archolos_journal.filedialog, "askdirectory", return_value=str(self.game)):
             app.browse()
         self.assertEqual(app.game, self.game)
         self.assertIsNone(app.loaded)
@@ -114,21 +128,21 @@ class JournalTests(unittest.TestCase):
         text = app.page.get("1.0", "end")
         self.assertLess(text.index("LOG_MISSING"), text.index("Najnowszy wpis"))
         self.assertTrue(text.strip().endswith("Ślad\nna piasku"))
-        with patch.object(dziennik.filedialog, "asksaveasfilename", return_value=str(self.root / "a.txt")):
+        with patch.object(archolos_journal.filedialog, "asksaveasfilename", return_value=str(self.root / "a.txt")):
             app.save_txt()
         self.assertTrue((self.root / "a.txt").is_file())
 
-    @unittest.skipUnless(os.getenv("TEST_GUI"), "Ustaw TEST_GUI=1, aby sprawdzić okno")
+    @unittest.skipUnless(os.getenv("TEST_GUI"), "Set TEST_GUI=1 to test the window")
     def test_scroll_long_topic(self):
         import tkinter as tk
-        import dziennik
+        import archolos_journal
         window = tk.Tk()
         self.addCleanup(window.destroy)
         slot = self.make_save(self.standard / "savegame1", 1)
         data = slot / "SAVEDAT.SAV"
         data.write_bytes(data.read_bytes().replace(b"LOG_MISSING", b"Dawny wpis. " * 600))
         with patch.object(game, "find_game", return_value=self.game):
-            app = dziennik.Journal(window)
+            app = archolos_journal.Journal(window)
         window.update()
         self.assertGreater(app.page.yview()[0], 0)
         self.assertAlmostEqual(app.page.yview()[1], 1)
@@ -141,3 +155,65 @@ class JournalTests(unittest.TestCase):
         window.update()
         self.assertAlmostEqual(app.page.yview()[1], 1)
         self.assertTrue(app.page.get("1.0", "end").strip().endswith("w lesie"))
+
+    @unittest.skipUnless(os.getenv("TEST_GUI"), "Set TEST_GUI=1 to test the window")
+    def test_failed_refresh_keeps_place(self):
+        import tkinter as tk
+        import archolos_journal
+        window = tk.Tk()
+        self.addCleanup(window.destroy)
+        slot = self.make_save(self.standard / "savegame1", 1)
+        data = slot / "SAVEDAT.SAV"
+        topic = data.read_bytes().partition(b"\r\n")[2].partition(b"[%")[0]
+        done = topic.replace(b"TOPIC_TEST", b"Drugi").replace(b"STATUS=enum:1", b"STATUS=enum:2")
+        full = b"LOGMANAGERTOPICCOUNT=int:2\r\n" + topic + done + b"[% oCCSManager"
+        data.write_bytes(full)
+        with patch.object(game, "find_game", return_value=self.game):
+            app = archolos_journal.Journal(window)
+        app.tree.item("completed", open=True)
+        app.tree.selection_set("1")
+        window.update()
+
+        def check_place():
+            window.update()
+            self.assertEqual(app.title.cget("text"), "Drugi")
+            self.assertTrue(app.tree.item("completed", "open"))
+
+        check_place()
+        # Unfinished save: the view stays and the next attempt loads everything.
+        data.write_bytes(full[:60])
+        app.refresh()
+        check_place()
+        self.assertIn("poprzedni odczyt", app.status.get())
+        self.assertTrue(app.export.instate(["!disabled"]))
+        data.write_bytes(full)
+        app.refresh()
+        check_place()
+        self.assertNotIn("poprzedni odczyt", app.status.get())
+        # The only save disappears for a moment while being overwritten.
+        data.unlink()
+        app.refresh()
+        self.assertIsNone(app.loaded)
+        app.refresh()
+        data.write_bytes(full)
+        app.refresh()
+        check_place()
+        # A broken save picked by hand must not show the content of another one.
+        broken = self.make_save(self.hardcore / "savegame2", 2) / "SAVEDAT.SAV"
+        broken.write_bytes(full[:60])
+        app.refresh()
+        check_place()
+        app.combo.current(1)
+        app.pick_save()
+        self.assertIsNone(app.loaded)
+        self.assertTrue(app.export.instate(["disabled"]))
+
+    @unittest.skipUnless(os.getenv("TEST_GUI"), "Set TEST_GUI=1 to test the window")
+    def test_missing_icon(self):
+        import tkinter as tk
+        import archolos_journal
+        with (patch.object(archolos_journal, "__file__", str(self.root / "archolos_journal.py")),
+              patch.object(game, "find_game", return_value=None),
+              patch.object(archolos_journal.sys, "argv", ["archolos_journal.py"]),
+              patch.object(tk.Tk, "mainloop", lambda window, n=0: window.destroy())):
+            self.assertEqual(archolos_journal.main(), 0)

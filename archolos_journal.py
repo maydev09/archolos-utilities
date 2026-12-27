@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dziennik Archolos — graficzny czytnik zapisów gry."""
+"""Archolos Journal: a graphical journal reader for game saves."""
 
 import os
 import sys
@@ -11,7 +11,7 @@ try:
 except ImportError:
     sys.exit("Brakuje Tkintera. Sprawdź instrukcję instalacji Tk w README.md.")
 
-import archolos as game
+import archolos_saves as game
 
 BG = "#100f0e"
 PANEL = "#1c1916"
@@ -63,7 +63,7 @@ def style_widgets(root):
 
 
 def ornament(parent, color, height=15):
-    """Symetryczna linia z rombem dopasowana do szerokości panelu."""
+    """Draw a symmetrical rule with a diamond, fitted to the panel width."""
     rule = tk.Canvas(parent, height=height, width=1, bg=color, highlightthickness=0)
 
     def draw(event):
@@ -100,10 +100,12 @@ class Journal:
         self.root = root
         self.game = None
         self.saves = []
-        self.selected = None  # None oznacza automatyczny wybór, inaczej ścieżka slotu.
+        self.selected = None  # None means automatic choice, otherwise the slot path.
         self.loaded = None
+        self.stale = False  # The last read failed and the window shows the previous one.
         self.topics = []
         self.displayed = None
+        self.place = (None, set())  # Topic and expanded groups from before a notice.
         self.status = tk.StringVar()
         root.title("Dziennik Archolos")
         root.configure(bg=BG)
@@ -160,7 +162,7 @@ class Journal:
         if not self.game:
             self.path.set("Wskaż folder gry")
             return
-        # Po kliknięciu można skopiować pełną ścieżkę.
+        # The full path can be copied after a click.
         text = str(self.game)
         if self.root.focus_get() != self.location:
             parts = self.game.parts
@@ -186,7 +188,7 @@ class Journal:
         self.scrollable(left, self.tree)
 
         right = panel(body, 1, PANEL)
-        # Tytuł pozostaje widoczny także na końcu długiego zadania.
+        # The title stays visible at the end of a long quest too.
         self.category = tk.Label(right, bg=PANEL, fg=MUTED, font=(SANS, 9, "bold"))
         self.category.pack(fill="x", padx=25, pady=(18, 2))
         self.title = tk.Label(right, bg=PANEL, fg=BRIGHT,
@@ -237,6 +239,7 @@ class Journal:
         self.game = path
         self.show_path()
         self.selected = None
+        self.loaded = None
         if path:
             self.refresh(force=True)
         else:
@@ -249,6 +252,7 @@ class Journal:
     def pick_save(self, _event=None):
         idx = self.combo.current()
         self.selected = self.saves[idx - 1].folder if idx > 0 else None
+        self.loaded = None  # On error, do not show another save instead of the chosen one.
         self.refresh(force=True)
 
     def poll(self):
@@ -280,23 +284,39 @@ class Journal:
                 self.notice("Brak zapisów", "Zapisz grę. Lista odświeży się automatycznie.")
                 return
             active = next((s for s in saves if s.folder == self.selected), saves[0])
-            if not force and active == self.loaded:
+            if not force and not self.stale and active == self.loaded:
                 return
             topics, missing = game.read_journal(self.game, active)
         except (ValueError, OSError) as err:
-            self.notice("Nie udało się odczytać dziennika", str(err))
+            if self.loaded:
+                # The game may be mid-save. Keep the view, poll will retry.
+                self.stale = True
+                self.status.set(f"Zapis jest niedostępny, widzisz poprzedni odczyt. Ponawiam…   ·   {err}")
+            else:
+                self.notice("Nie udało się odczytać dziennika", str(err))
             return
 
         self.loaded = active
+        self.stale = False
         self.populate(topics)
         self.export.configure(state="normal")
-        info = f"{active.label}   ·   {len(topics)} tematów"
+        info = f"{active.label}   ·   Tematy: {len(topics)}"
         if missing:
             info += f"   ·   Brak tłumaczeń ({len(missing)})"
         self.status.set(info)
 
+    def current_place(self):
+        """Return the open topic key and expanded groups, also from before a notice."""
+        if not self.topics:
+            return self.place
+        selected = self.tree.selection()
+        key = self.topics[int(selected[0])].key if selected and selected[0].isdigit() else None
+        return key, {g for g in self.tree.get_children() if self.tree.item(g, "open")}
+
     def notice(self, title, detail):
+        self.place = self.current_place()
         self.loaded = None
+        self.stale = False
         self.displayed = None
         self.topics = []
         self.tree.delete(*self.tree.get_children())
@@ -305,18 +325,16 @@ class Journal:
         self.show_page(title, [detail])
 
     def populate(self, topics):
-        selected = self.tree.selection()
-        old_key = self.topics[int(selected[0])].key if selected and selected[0].isdigit() else None
-        expanded = {g for g in self.tree.get_children() if self.tree.item(g, "open")}
+        old_key, expanded = self.current_place()
         self.tree.delete(*self.tree.get_children())
         self.topics = topics
         target = None
-        for group in game.GROUPS:
+        for group, label in game.GROUPS.items():
             items = [(i, t) for i, t in enumerate(topics) if t.group == group]
             if not items:
                 continue
-            self.tree.insert("", "end", iid=group, text=f"{group}  ({len(items)})",
-                             tags=("group",), open=group in expanded or group == "Aktywne")
+            self.tree.insert("", "end", iid=group, text=f"{label}  ({len(items)})",
+                             tags=("group",), open=group in expanded or group == "active")
             for i, topic in items:
                 self.tree.insert(group, "end", iid=str(i), text=topic.title)
                 if target is None or topic.key == old_key:
@@ -340,13 +358,13 @@ class Journal:
         selection = self.tree.selection()
         if selection and selection[0].isdigit():
             topic = self.topics[int(selection[0])]
-            # Odświeżenie bez zmian w czytanym zadaniu nie przesuwa tekstu.
+            # Refreshing an unchanged topic does not move the text.
             if topic != self.displayed:
                 self.displayed = topic
                 self.show_page(topic.title, topic.entries, topic.group)
 
     def show_page(self, title, entries, group=""):
-        self.category.configure(text=group.upper())
+        self.category.configure(text=game.GROUPS.get(group, "").upper())
         self.title.configure(text=title)
         self.page.configure(state="normal")
         self.page.delete("1.0", "end")
@@ -356,7 +374,7 @@ class Journal:
                 self.page.insert("end", "Najnowszy wpis\n", "label")
             self.page.insert("end", entry if latest else entry + "\n", "body" if latest else "previous")
         self.page.configure(state="disabled")
-        # Pojawienie się paska zmienia szerokość tekstu i zawijanie wierszy.
+        # A scrollbar appearing changes the text width and line wrapping.
         self.page.update_idletasks()
         self.page.see("end-1c" if group else "1.0")
 
@@ -374,7 +392,24 @@ class Journal:
                 messagebox.showerror("Nie udało się zapisać pliku", str(err))
 
 
-if __name__ == "__main__":
-    window = tk.Tk()
-    Journal(window)
+def main():
+    window = tk.Tk(className="ArcholosJournal")
+    try:
+        icon = tk.PhotoImage(file=Path(__file__).parent / "packaging" / "archolos-journal.png")
+        window.iconphoto(True, icon)
+    except tk.TclError:
+        pass  # The reader works fine without the icon.
+    app = Journal(window)
+    if sys.argv[1:] == ["--smoke-test"]:
+        # tools/smoke_test.py points to a temporary save through the settings file.
+        window.update()
+        ok = (app.loaded is not None and app.title.cget("text") == "Próba żeglarza"
+              and "Ślad na piasku" in app.page.get("1.0", "end"))
+        window.destroy()
+        return 0 if ok else 1
     window.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
