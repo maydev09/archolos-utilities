@@ -64,10 +64,12 @@ class JournalTests(unittest.TestCase):
         topics, missing = game.read_journal(self.game, save)
         self.assertEqual(missing, {"LOG_MISSING"})
         self.assertEqual(topics[0].title, "Próba żeglarza")
-        self.assertEqual(topics[0].entries, ("Ślad\nna piasku", "LOG_MISSING"))
+        self.assertEqual(topics[0].entries, ("LOG_MISSING", "Ślad\nna piasku"))
         output = self.root / "test.txt"
         game.export_txt(output, save, topics)
-        self.assertIn("Próba żeglarza", output.read_text(encoding="utf-8"))
+        exported = output.read_text(encoding="utf-8")
+        self.assertIn("Próba żeglarza", exported)
+        self.assertLess(exported.index("LOG_MISSING"), exported.index("Ślad"))
         with self.assertRaises(ValueError):
             game.export_txt(source, save, topics)
         self.assertEqual(source.read_bytes(), original)
@@ -108,7 +110,34 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(app.loaded.folder, newest)
         self.assertTrue(app.combo.get().startswith("Auto"))
         window.update()
-        self.assertIn("Próba żeglarza", app.page.get("1.0", "end"))
+        self.assertEqual(app.title.cget("text"), "Próba żeglarza")
+        text = app.page.get("1.0", "end")
+        self.assertLess(text.index("LOG_MISSING"), text.index("Najnowszy wpis"))
+        self.assertTrue(text.strip().endswith("Ślad\nna piasku"))
         with patch.object(dziennik.filedialog, "asksaveasfilename", return_value=str(self.root / "a.txt")):
             app.save_txt()
         self.assertTrue((self.root / "a.txt").is_file())
+
+    @unittest.skipUnless(os.getenv("TEST_GUI"), "Ustaw TEST_GUI=1, aby sprawdzić okno")
+    def test_scroll_long_topic(self):
+        import tkinter as tk
+        import dziennik
+        window = tk.Tk()
+        self.addCleanup(window.destroy)
+        slot = self.make_save(self.standard / "savegame1", 1)
+        data = slot / "SAVEDAT.SAV"
+        data.write_bytes(data.read_bytes().replace(b"LOG_MISSING", b"Dawny wpis. " * 600))
+        with patch.object(game, "find_game", return_value=self.game):
+            app = dziennik.Journal(window)
+        window.update()
+        self.assertGreater(app.page.yview()[0], 0)
+        self.assertAlmostEqual(app.page.yview()[1], 1)
+        app.page.yview_moveto(0)
+        app.refresh(force=True)
+        window.update()
+        self.assertAlmostEqual(app.page.yview()[0], 0)
+        data.write_bytes(data.read_bytes().replace(b"na piasku", b"w lesie"))
+        app.refresh(force=True)
+        window.update()
+        self.assertAlmostEqual(app.page.yview()[1], 1)
+        self.assertTrue(app.page.get("1.0", "end").strip().endswith("w lesie"))

@@ -47,9 +47,12 @@ Tk bez obsługi Xft skorzystaj z systemowego Pythona i Tk.
    Wybór pozostaje aktywny po odświeżeniu. Jeśli nadpiszesz ten slot,
    zobaczysz jego nową treść. Usunięcie slotu lub ponowne uruchomienie
    czytnika przywraca tryb Auto.
-4. Po lewej rozwiń kategorię i wybierz temat. Po prawej pierwszy jest
-   najnowszy wpis. **Eksportuj do TXT** zapisuje wszystkie kategorie
-   z wybranego sejwa do wskazanego pliku UTF-8.
+4. Po lewej rozwiń kategorię i wybierz temat. Wpisy są ułożone od
+   najstarszego do najnowszego. Po otwarciu tematu lub zmianie jego treści
+   czytnik przewija widok na dół. Tytuł pozostaje widoczny. Odświeżanie
+   bez zmian w temacie zachowuje pozycję przewijania.
+5. **Eksportuj do TXT** zapisuje wszystkie kategorie w tej samej kolejności
+   do wskazanego pliku UTF-8.
 
 Skróty klawiaturowe w oknie czytnika to **Ctrl+O** (folder gry) i **F5**
 (odświeżenie dziennika).

@@ -58,6 +58,7 @@ class Journal:
         self.selected = None  # None oznacza automatyczny wybór, inaczej ścieżka slotu.
         self.loaded = None
         self.topics = []
+        self.displayed = None
         self.status = tk.StringVar()
         root.title("Dziennik Archolos")
         root.configure(bg=BG)
@@ -124,11 +125,18 @@ class Journal:
 
         right = tk.Frame(body, bg=PAPER)
         right.grid(row=0, column=1, sticky="nsew")
+        # Tytuł pozostaje widoczny także na końcu długiego zadania.
+        self.category = tk.Label(right, anchor="w", bg=PAPER, fg=ACCENT, font=(SANS, 9, "bold"))
+        self.category.pack(fill="x", padx=25, pady=(18, 2))
+        self.title = tk.Label(right, anchor="w", justify="left", bg=PAPER, fg=INK,
+                              font=(SERIF, 18, "bold"))
+        self.title.pack(fill="x", padx=25, pady=(0, 10))
+        self.title.bind("<Configure>", lambda e: self.title.configure(wraplength=e.width - 4))
+        tk.Frame(right, bg=EDGE, height=1).pack(fill="x", padx=26)
         self.page = tk.Text(right, wrap="word", borderwidth=0, highlightthickness=0,
-                            bg=PAPER, fg=INK, font=(SANS, 11), padx=26, pady=22,
+                            bg=PAPER, fg=INK, font=(SANS, 11), padx=26, pady=12,
                             cursor="arrow", spacing2=5, spacing3=14, width=1, height=1)
         self.page.tag_configure("label", font=(SANS, 9, "bold"), foreground=ACCENT, spacing3=6)
-        self.page.tag_configure("title", font=(SERIF, 18, "bold"), spacing3=20)
         self.page.tag_configure("previous", foreground=MUTED)
         self.scrollable(right, self.page)
 
@@ -221,6 +229,7 @@ class Journal:
 
     def notice(self, title, detail):
         self.loaded = None
+        self.displayed = None
         self.topics = []
         self.tree.delete(*self.tree.get_children())
         self.export.configure(state="disabled")
@@ -245,6 +254,7 @@ class Journal:
                 if target is None or topic.key == old_key:
                     target = str(i)
         if target is None:
+            self.displayed = None
             self.show_page("Pusty dziennik", ["W tym zapisie nie ma jeszcze wpisów."])
         else:
             self.tree.selection_set(target)
@@ -262,20 +272,24 @@ class Journal:
         selection = self.tree.selection()
         if selection and selection[0].isdigit():
             topic = self.topics[int(selection[0])]
-            self.show_page(topic.title, topic.entries, topic.group)
+            # Odświeżenie bez zmian w czytanym zadaniu nie przesuwa tekstu.
+            if topic != self.displayed:
+                self.displayed = topic
+                self.show_page(topic.title, topic.entries, topic.group)
 
     def show_page(self, title, entries, group=""):
+        self.category.configure(text=group.upper())
+        self.title.configure(text=title)
         self.page.configure(state="normal")
         self.page.delete("1.0", "end")
-        if group:
-            self.page.insert("end", group.upper() + "\n", "label")
-        self.page.insert("end", title + "\n", "title")
         for i, entry in enumerate(entries):
-            if group and i in (0, 1):
-                self.page.insert("end", ("Najnowszy wpis" if i == 0 else "Wcześniejsze wpisy") + "\n", "label")
-            self.page.insert("end", entry + "\n", "previous" if i else "body")
+            latest = i == len(entries) - 1
+            if group and latest:
+                self.page.insert("end", "Najnowszy wpis\n", "label")
+            self.page.insert("end", entry if latest else entry + "\n", "body" if latest else "previous")
         self.page.configure(state="disabled")
-        self.page.yview_moveto(0)
+        # Po obliczeniu zawijania wierszy przewiń do ostatniej linii wpisu.
+        self.page.after_idle(self.page.see, "end-1c" if group else "1.0")
 
     def save_txt(self):
         save, topics = self.loaded, self.topics

@@ -158,7 +158,8 @@ def read_journal(game, save):
     def translate(s):
         return texts.get(s, s).replace(r"\n", "\n").strip()
 
-    result = [Topic(key, translate(key), group, tuple(map(translate, entries)))
+    # Sejw przechowuje wpisy od najnowszego. UI i eksport czytają je chronologicznie.
+    result = [Topic(key, translate(key), group, tuple(map(translate, reversed(entries))))
               for key, group, entries in topics]
     return result, keys - texts.keys()
 
@@ -166,7 +167,7 @@ def read_journal(game, save):
 def export_txt(path, save, topics):
     if path.suffix.lower() != ".txt":
         raise ValueError("Wybierz nazwę pliku z rozszerzeniem .txt.")
-    lines = ["KRONIKI MYRTANY — DZIENNIK", save.label, "Najnowsze wpisy są na górze."]
+    lines = ["KRONIKI MYRTANY — DZIENNIK", save.label, "Wpisy od najstarszego do najnowszego."]
     for group in GROUPS:
         items = [t for t in topics if t.group == group]
         if items:
