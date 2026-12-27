@@ -7,20 +7,24 @@ from pathlib import Path
 
 try:
     import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
+    from tkinter import filedialog, font, messagebox, ttk
 except ImportError:
     sys.exit("Brakuje Tkintera. Sprawdź instrukcję instalacji Tk w README.md.")
 
 import archolos as game
 
-INK = "#203336"
-PAPER = "#fffdf7"
-BG = "#f3efe6"
-MUTED = "#58696a"
-EDGE = "#d5d1c5"
-GOLD = "#e5bd75"
-ACCENT = "#85551e"
-SELECT = "#d6e8e4"
+BG = "#100f0e"
+PANEL = "#1c1916"
+WELL = "#141311"
+BRONZE = "#30261b"
+EDGE = "#725637"
+SHADOW = "#382d20"
+GOLD = "#e9bd70"
+BRIGHT = "#ffe4a0"
+TEXT = "#f3d9a1"
+FADED = "#cbb78f"
+MUTED = "#b39b74"
+SELECT = "#60411e"
 SANS = "Segoe UI" if os.name == "nt" else "DejaVu Sans"
 SERIF = "Georgia" if os.name == "nt" else "DejaVu Serif"
 AUTO = "Auto — najnowszy"
@@ -30,24 +34,65 @@ def style_widgets(root):
     style = ttk.Style(root)
     style.theme_use("clam")
     root.option_add("*Font", (SANS, 10))
-    root.option_add("*TCombobox*Listbox.font", (SANS, 10))
-    root.option_add("*TCombobox*Listbox.selectBackground", INK)
-    root.option_add("*TCombobox*Listbox.selectForeground", PAPER)
-    style.configure(".", font=(SANS, 10), background=BG, foreground=INK)
-    style.configure("TButton", padding=(11, 6), bordercolor=EDGE, background=PAPER)
-    style.map("TButton", background=[("active", SELECT)])
-    style.configure("Export.TButton", background=GOLD, bordercolor=GOLD,
-                    lightcolor=GOLD, darkcolor=GOLD)
-    style.map("Export.TButton", background=[("active", "#f3d9a6")])
+    for prop, value in {"font": (SANS, 10), "background": PANEL, "foreground": TEXT,
+                        "selectBackground": SELECT, "selectForeground": BRIGHT,
+                        "highlightThickness": 0, "selectBorderWidth": 0}.items():
+        root.option_add("*TCombobox*Listbox." + prop, value)
+    style.configure(".", font=(SANS, 10), background=BG, foreground=GOLD,
+                    bordercolor=EDGE, lightcolor=SHADOW, darkcolor=BG,
+                    selectbackground=SELECT, selectforeground=BRIGHT, focuscolor=GOLD)
+    style.configure("TButton", font=(SERIF, 10, "bold"), padding=(9, 6),
+                    background=BRONZE, lightcolor="#57432a")
+    style.map("TButton", background=[("pressed", WELL), ("active", SELECT)],
+              foreground=[("disabled", MUTED), ("active", BRIGHT)],
+              bordercolor=[("active", GOLD), ("focus", GOLD)])
     for name in ("TEntry", "TCombobox"):
-        style.configure(name, padding=6, bordercolor=EDGE, arrowsize=15)
-        style.map(name, fieldbackground=[("readonly", PAPER)],
-                  foreground=[("readonly", INK)])
-    style.configure("Treeview", background=PAPER, fieldbackground=PAPER,
-                    borderwidth=0, rowheight=root.winfo_pixels("24p"))
-    style.map("Treeview", background=[("selected", SELECT)], foreground=[("selected", INK)])
-    style.configure("Vertical.TScrollbar", arrowsize=11, troughcolor=PAPER,
-                    background=EDGE, borderwidth=0)
+        style.configure(name, padding=6, arrowsize=15, arrowcolor=GOLD, background=BRONZE)
+        style.map(name, fieldbackground=[("readonly", WELL), ("disabled", WELL)],
+                  foreground=[("disabled", MUTED), ("readonly", TEXT)],
+                  background=[("active", SELECT), ("readonly", BRONZE)],
+                  bordercolor=[("focus", GOLD), ("active", GOLD)],
+                  lightcolor=[("focus", SHADOW)], darkcolor=[("focus", SHADOW)])
+    style.configure("Treeview", background=WELL, fieldbackground=WELL,
+                    foreground=TEXT, font=(SERIF, 11), borderwidth=0,
+                    rowheight=root.winfo_pixels("27p"))
+    style.map("Treeview", background=[("selected", SELECT)], foreground=[("selected", BRIGHT)])
+    style.configure("Vertical.TScrollbar", arrowsize=12, troughcolor=WELL, gripcount=0,
+                    background=EDGE, arrowcolor=GOLD, borderwidth=0)
+    style.map("Vertical.TScrollbar", background=[("active", "#977248"), ("pressed", GOLD)])
+
+
+def ornament(parent, color, height=15):
+    """Symetryczna linia z rombem dopasowana do szerokości panelu."""
+    rule = tk.Canvas(parent, height=height, width=1, bg=color, highlightthickness=0)
+
+    def draw(event):
+        rule.delete("all")
+        x, y = event.width // 2, height // 2
+        for sign in (-1, 1):
+            rule.create_line(x + sign * 11, y, x + sign * x, y, fill=EDGE)
+            rule.create_line(x + sign * 15, y + 3, x + sign * 44, y + 3, fill=SHADOW)
+            cx = x + sign * 12
+            rule.create_polygon(cx - 3, y, cx, y - 2, cx + 3, y, cx, y + 2, fill=GOLD)
+        rule.create_polygon(x - 7, y, x, y - 5, x + 7, y, x, y + 5, fill=BRONZE, outline=GOLD)
+        rule.create_line(x - 2, y, x + 2, y, fill=GOLD)
+
+    rule.bind("<Configure>", draw)
+    return rule
+
+
+def panel(parent, column, color):
+    frame = tk.Frame(parent, bg=BG, highlightbackground=EDGE, highlightthickness=1)
+    frame.grid(row=0, column=column, sticky="nsew", padx=(0, 5) if column == 0 else (5, 0))
+    inner = tk.Frame(frame, bg=color, highlightbackground=SHADOW, highlightthickness=1)
+    inner.pack(fill="both", expand=True, padx=3, pady=3)
+    for x in (0, 1):
+        for y in (0, 1):
+            corner = tk.Canvas(frame, width=12, height=12, bg=BG, highlightthickness=0)
+            corner.place(relx=x, rely=y, anchor=("s" if y else "n") + ("e" if x else "w"))
+            points = [(abs(11 * x - i), abs(11 * y - j)) for i, j in ((0, 0), (11, 0), (0, 11))]
+            corner.create_polygon(points, fill=EDGE, outline=GOLD)
+    return inner
 
 
 class Journal:
@@ -67,8 +112,13 @@ class Journal:
         style_widgets(root)
         self.header()
         self.controls()
-        tk.Label(root, textvariable=self.status, anchor="w", bg=BG, fg=MUTED,
-                 font=(SANS, 9)).pack(side="bottom", fill="x", padx=22, pady=10)
+        footer = tk.Frame(root, bg=BG)
+        footer.pack(side="bottom", fill="x", padx=22, pady=12)
+        self.export = ttk.Button(footer, text="Eksportuj do TXT", command=self.save_txt,
+                                 state="disabled")
+        self.export.pack(side="right")
+        tk.Label(footer, textvariable=self.status, anchor="w", bg=BG, fg=MUTED,
+                 font=(SANS, 9)).pack(side="left", fill="x", expand=True)
         self.reader()
         root.bind("<F5>", lambda _: self.refresh(force=True))
         root.bind("<Control-o>", lambda _: self.browse())
@@ -76,30 +126,28 @@ class Journal:
         root.after(4000, self.poll)
 
     def header(self):
-        bar = tk.Frame(self.root, bg=INK, padx=22, pady=14)
-        bar.pack(fill="x")
-        book = tk.Canvas(bar, width=34, height=28, bg=INK, highlightthickness=0)
-        book.pack(side="left")
-        for x in (2, 32):
-            book.create_line(17, 7, x, 3, x, 21, 17, 25, 17, 7, fill=GOLD, width=2)
-        tk.Label(bar, text="Dziennik Archolos", font=(SERIF, 18, "bold"),
-                 bg=INK, fg=PAPER).pack(side="left", padx=12)
-        self.export = ttk.Button(bar, text="Eksportuj do TXT", command=self.save_txt,
-                                 style="Export.TButton", state="disabled")
-        self.export.pack(side="right")
+        bar = tk.Frame(self.root, bg=BG)
+        bar.pack(fill="x", padx=22, pady=(13, 0))
+        bar.columnconfigure((0, 2), weight=1, uniform="wings")
+        for column in (0, 2):
+            ornament(bar, BG).grid(row=0, column=column, sticky="ew")
+        tk.Label(bar, text="Dziennik Archolos", font=(SERIF, 21, "bold"),
+                 bg=BG, fg=GOLD).grid(row=0, column=1, padx=20)
 
     def controls(self):
         row = ttk.Frame(self.root)
-        row.pack(fill="x", padx=22, pady=16)
+        row.pack(fill="x", padx=22, pady=(10, 16))
         row.columnconfigure(0, weight=1, uniform="fields")
         row.columnconfigure(2, weight=1, uniform="fields")
         for col, label in ((0, "Folder gry"), (2, "Zapis gry")):
-            ttk.Label(row, text=label, font=(SANS, 10, "bold")).grid(
+            ttk.Label(row, text=label, font=(SERIF, 10, "bold")).grid(
                 row=0, column=col, sticky="w", pady=(0, 5))
         self.path = tk.StringVar()
         self.location = ttk.Entry(row, textvariable=self.path, state="readonly", width=1)
         self.location.grid(row=1, column=0, sticky="ew")
-        self.location.bind("<Configure>", lambda _: self.location.xview_moveto(1))
+        self.path_font = font.Font(root=self.root, font=self.location.cget("font"))
+        for event in ("<Configure>", "<FocusIn>", "<FocusOut>"):
+            self.location.bind(event, self.show_path)
         ttk.Button(row, text="Wybierz…", command=self.browse, width=9).grid(
             row=1, column=1, padx=(6, 18))
         self.combo = ttk.Combobox(row, state="readonly", width=1, height=14)
@@ -108,43 +156,64 @@ class Journal:
         ttk.Button(row, text="Odśwież", command=lambda: self.refresh(force=True),
                    width=9).grid(row=1, column=3, padx=(6, 0))
 
+    def show_path(self, _event=None):
+        if not self.game:
+            self.path.set("Wskaż folder gry")
+            return
+        # Po kliknięciu można skopiować pełną ścieżkę.
+        text = str(self.game)
+        if self.root.focus_get() != self.location:
+            parts = self.game.parts
+            width = self.location.winfo_width() - 18
+            while len(parts) > 1 and self.path_font.measure(text) > width:
+                parts = parts[1:]
+                text = "…" + os.sep + os.sep.join(parts)
+        self.path.set(text)
+
     def reader(self):
-        body = tk.Frame(self.root, bg=EDGE, padx=1, pady=1)
+        body = tk.Frame(self.root, bg=BG)
         body.pack(expand=True, fill="both", padx=22)
         body.rowconfigure(0, weight=1)
         body.columnconfigure(0, weight=1, uniform="pane")
         body.columnconfigure(1, weight=2, uniform="pane")
-        left = tk.Frame(body, bg=PAPER)
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, 1))
+        left = panel(body, 0, WELL)
         self.tree = ttk.Treeview(left, show="tree", selectmode="browse", takefocus=True)
         self.tree.column("#0", width=100, minwidth=40)
-        self.tree.tag_configure("group", font=(SANS, 10, "bold"), background="#eee9dc")
+        self.tree.tag_configure("group", font=(SERIF, 11, "bold"), background=BRONZE,
+                                foreground=GOLD)
         self.tree.bind("<<TreeviewSelect>>", self.read_selection)
         self.tree.bind("<Button-1>", self.toggle_group)
         self.scrollable(left, self.tree)
 
-        right = tk.Frame(body, bg=PAPER)
-        right.grid(row=0, column=1, sticky="nsew")
+        right = panel(body, 1, PANEL)
         # Tytuł pozostaje widoczny także na końcu długiego zadania.
-        self.category = tk.Label(right, anchor="w", bg=PAPER, fg=ACCENT, font=(SANS, 9, "bold"))
+        self.category = tk.Label(right, bg=PANEL, fg=MUTED, font=(SANS, 9, "bold"))
         self.category.pack(fill="x", padx=25, pady=(18, 2))
-        self.title = tk.Label(right, anchor="w", justify="left", bg=PAPER, fg=INK,
+        self.title = tk.Label(right, bg=PANEL, fg=BRIGHT,
                               font=(SERIF, 18, "bold"))
-        self.title.pack(fill="x", padx=25, pady=(0, 10))
+        self.title.pack(fill="x", padx=25, pady=(0, 4))
         self.title.bind("<Configure>", lambda e: self.title.configure(wraplength=e.width - 4))
-        tk.Frame(right, bg=EDGE, height=1).pack(fill="x", padx=26)
+        ornament(right, PANEL).pack(fill="x", padx=26)
         self.page = tk.Text(right, wrap="word", borderwidth=0, highlightthickness=0,
-                            bg=PAPER, fg=INK, font=(SANS, 11), padx=26, pady=12,
+                            bg=PANEL, fg=TEXT, font=(SERIF, 12), padx=26, pady=12,
+                            selectbackground=SELECT, selectforeground=BRIGHT,
                             cursor="arrow", spacing2=5, spacing3=14, width=1, height=1)
-        self.page.tag_configure("label", font=(SANS, 9, "bold"), foreground=ACCENT, spacing3=6)
-        self.page.tag_configure("previous", foreground=MUTED)
+        self.page.tag_configure("label", font=(SERIF, 11, "bold"), foreground=GOLD, spacing3=7)
+        self.page.tag_configure("previous", foreground=FADED)
         self.scrollable(right, self.page)
 
     @staticmethod
     def scrollable(frame, widget):
         scroll = ttk.Scrollbar(frame, command=widget.yview)
-        scroll.pack(side="right", fill="y")
-        widget.configure(yscrollcommand=scroll.set)
+
+        def update_scrollbar(first, last):
+            if float(first) <= 0 and float(last) >= 1:
+                scroll.pack_forget()
+            elif not scroll.winfo_manager():
+                scroll.pack(side="right", fill="y", before=widget, pady=8)
+            scroll.set(first, last)
+
+        widget.configure(yscrollcommand=update_scrollbar)
         widget.pack(side="left", fill="both", expand=True)
 
     def browse(self):
@@ -166,8 +235,7 @@ class Journal:
 
     def set_game(self, path):
         self.game = path
-        self.path.set(str(path) if path else "Wskaż folder gry")
-        self.root.after_idle(lambda: self.location.xview_moveto(1))
+        self.show_path()
         self.selected = None
         if path:
             self.refresh(force=True)
@@ -288,8 +356,9 @@ class Journal:
                 self.page.insert("end", "Najnowszy wpis\n", "label")
             self.page.insert("end", entry if latest else entry + "\n", "body" if latest else "previous")
         self.page.configure(state="disabled")
-        # Po obliczeniu zawijania wierszy przewiń do ostatniej linii wpisu.
-        self.page.after_idle(self.page.see, "end-1c" if group else "1.0")
+        # Pojawienie się paska zmienia szerokość tekstu i zawijanie wierszy.
+        self.page.update_idletasks()
+        self.page.see("end-1c" if group else "1.0")
 
     def save_txt(self):
         save, topics = self.loaded, self.topics
