@@ -1,132 +1,120 @@
 # Archolos Utilities
 
-Nieoficjalne narzędzia do polskiej wersji **Kronik Myrtany: Archolos**.
+Nieoficjalne narzędzia do polskiej wersji gry **Kroniki Myrtany: Archolos**.
 
-| Narzędzie | Do czego służy |
+| Narzędzie | Opis |
 |---|---|
-| **Dziennik Archolos** (`ArcholosJournal`) | Czytanie dziennika zadań z zapisów gry |
-
-Na razie to jedyne narzędzie w zestawie. Dalsza część opisu dotyczy dziennika.
+| [Dziennik Archolos](#dziennik-archolos) | Czyta dziennik zadań z zapisów gry |
 
 ## Dziennik Archolos
 
-Pokazuje zadania i notatki z zapisu gry. Działa lokalnie, także przy wyłączonej grze.
-Nie modyfikuje zapisów i nie wymaga Uniona.
+Zadania i notatki z Twojego zapisu w osobnym oknie, bez włączania gry.
 
-## Gotowe pliki
+- Sam znajduje grę zainstalowaną przez Steam i wczytuje najnowszy zapis.
+- Odświeża się, gdy zapiszesz grę.
+- Obsługuje tryb standardowy i Hardcore.
+- Eksportuje cały dziennik do pliku TXT.
+- Tylko odczytuje zapisy, niczego w nich nie zmienia. Nie wymaga Uniona
+  i nie łączy się z internetem.
 
-Opublikowane wydania zawierają gotowy program w zakładce **Releases**
-repozytorium. Nie wymagają instalacji Pythona.
+### Pobieranie
 
-- **Windows x64:** uruchom `ArcholosJournal.exe`. Plik nie jest podpisany
-  cyfrowo, więc przy pierwszym uruchomieniu Windows może pokazać ostrzeżenie
-  SmartScreen.
-- **Linux x86_64:** nadaj plikowi prawo do uruchamiania i otwórz go.
+Najnowszą wersję znajdziesz w zakładce
+[Releases](https://github.com/maydev09/archolos-utilities/releases/latest).
+Niczego nie trzeba instalować.
 
-  ```sh
-  chmod +x ArcholosJournal.AppImage
-  ./ArcholosJournal.AppImage
-  ```
+**Windows:** pobierz `ArcholosJournal.exe` i uruchom. Jeśli pojawi się
+ostrzeżenie SmartScreen, wybierz **Więcej informacji → Uruchom mimo to**.
+Windows pokazuje je, bo program nie jest podpisany cyfrowo.
 
-  Jeśli system nie obsługuje FUSE, dodaj opcję `--appimage-extract-and-run`.
-
-Plik `SHA256SUMS` zawiera sumy kontrolne obu programów.
-
-## Uruchomienie z kodu
-
-Potrzebujesz Pythona 3.10 lub nowszego z Tkinterem. Program korzysta tylko
-z biblioteki standardowej. Pobierz całe repozytorium i otwórz terminal
-w katalogu zawierającym `archolos_journal.py` i `archolos_saves.py`. Folder `packaging`
-zawiera ikonę okna. Bez niego czytnik działa, ale z domyślną ikoną.
-
-### Windows
-
-Zainstaluj [Pythona dla Windows](https://www.python.org/downloads/windows/)
-z obsługą Tcl/Tk. W PowerShell uruchom program poniższym poleceniem.
-
-```powershell
-py -3 archolos_journal.py
-```
-
-Jeśli korzystasz z polecenia `python` zamiast `py`, wpisz `python archolos_journal.py`.
-Możesz też dwukrotnie kliknąć `archolos_journal.py`, jeśli Windows otwiera pliki
-`.py` za pomocą Pythona.
-
-### Linux
+**Linux:** pobierz `ArcholosJournal.AppImage`, nadaj mu prawo do uruchamiania
+i otwórz.
 
 ```sh
+chmod +x ArcholosJournal.AppImage
+./ArcholosJournal.AppImage
+```
+
+Potrzebujesz 64-bitowego systemu.
+
+### Jak używać
+
+1. Uruchom program. Jeśli nie znajdzie gry, kliknij **Wybierz…** i wskaż jej
+   główny folder, czyli ten z podfolderami `Data` i `System`. W Steam otworzysz
+   go przez **Zarządzaj → Przeglądaj pliki lokalne**.
+2. Po lewej wybierz zadanie lub notatkę. Najnowszy wpis jest na dole.
+3. Domyślnie widzisz najnowszy zapis. Starszy wybierzesz z listy **Zapis gry**,
+   a pozycja **Auto** wraca do najnowszego.
+4. **Eksportuj do TXT** zapisuje cały dziennik do pliku.
+
+Skróty: **F5** odświeża dziennik, **Ctrl+O** otwiera wybór folderu gry.
+
+### Gdy coś nie działa
+
+- **Nowy zapis się nie pojawia.** Program sprawdza zapisy co cztery sekundy.
+  Upewnij się, że na liście **Zapis gry** jest wybrane **Auto**.
+- **Wczytałem w grze starszy zapis, a widzę inny.** Tryb Auto wybiera zapis
+  o najnowszej dacie, a nie ten, który jest wczytany w grze. Wskaż go na liście.
+- **Zamiast tekstu widać nazwy typu `LOG_…`.** Program nie znalazł tekstu
+  w plikach gry. Mogła się zmienić wersja gry.
+- **AppImage się nie otwiera.** Uruchom go z opcją `--appimage-extract-and-run`.
+
+Coś innego? [Zgłoś problem](https://github.com/maydev09/archolos-utilities/issues).
+
+## Dla deweloperów
+
+Kod wymaga Pythona 3.10 lub nowszego z Tkinterem. Nie ma innych zależności.
+
+```sh
+git clone https://github.com/maydev09/archolos-utilities.git
+cd archolos-utilities
 python3 archolos_journal.py
 ```
 
-Jeśli brakuje Tk, na CachyOS lub Arch Linux zainstaluj pakiet
-`sudo pacman -S --needed tk`. Na Debianie i Ubuntu użyj
-`sudo apt install python3-tk`. Polecenie `python3 -m tkinter` powinno
-otworzyć małe okno testowe. Przy problemach z polskimi znakami w wersji
-Tk bez obsługi Xft skorzystaj z systemowego Pythona i Tk.
+Na Windows użyj `py -3` zamiast `python3`. Jeśli na Linuksie brakuje Tkintera,
+zainstaluj pakiet `tk` (Arch, CachyOS) lub `python3-tk` (Debian, Ubuntu).
 
-## Czytanie dziennika
+| Plik | Zawartość |
+|---|---|
+| `archolos_journal.py` | Okno programu |
+| `archolos_saves.py` | Wykrywanie gry, odczyt zapisów i eksport |
+| `test_archolos_journal.py` | Testy na sztucznych danych |
+| `tools/` | Budowanie i test gotowego programu |
 
-1. Czytnik szuka gry w bibliotekach Steam. Jeśli nie znajdzie instalacji,
-   kliknij **Wybierz…** i wskaż główny katalog gry z podfolderami
-   `Data` i `System`. W Steam otworzysz go przez **Zarządzaj → Przeglądaj pliki lokalne**.
-2. **Auto — najnowszy** wybiera najnowszy zapis z trybu standardowego
-   i Hardcore. Czytnik co cztery sekundy sprawdza, czy pojawił się nowy zapis.
-   Wczytanie starszego sejwa w grze nie zmienia daty jego zapisu.
-3. Aby czytać starszy dziennik, wybierz slot z listy **Zapis gry**.
-   Wybór pozostaje aktywny po odświeżeniu. Jeśli nadpiszesz ten slot,
-   zobaczysz jego nową treść. Usunięcie slotu lub ponowne uruchomienie
-   czytnika przywraca tryb Auto.
-4. Po lewej rozwiń kategorię i wybierz temat. Wpisy są ułożone od
-   najstarszego do najnowszego. Po otwarciu tematu lub zmianie jego treści
-   czytnik przewija widok na dół. Tytuł pozostaje widoczny. Odświeżanie
-   bez zmian w temacie zachowuje pozycję przewijania. Jeśli gra jest akurat
-   w trakcie zapisu, czytnik zostawia poprzedni widok i ponawia odczyt.
-5. **Eksportuj do TXT** zapisuje wszystkie kategorie w tej samej kolejności
-   do wskazanego pliku UTF-8.
-
-Skróty klawiaturowe w oknie czytnika to **Ctrl+O** (folder gry) i **F5**
-(odświeżenie dziennika).
-
-## Dane i ograniczenia
-
-- Obsługiwane katalogi to `saves_thechroniclesofmyrtana_motd` oraz
-  `saves_thechroniclesofmyrtana_motd_hardcore`. Program pomija katalog
-  roboczy `current` i sloty bez pary `SAVEINFO.SAV` oraz `SAVEDAT.SAV`.
-- O kolejności decyduje data z nagłówka `SAVEINFO.SAV`. Gdy jej brakuje
-  lub jest nieczytelna, program używa daty modyfikacji tego pliku.
-- Czytnik dopasowuje identyfikatory z sejwa do polskich tekstów
-  w `Data/KM_ScriptsPL.mod`. Format zależy od wersji gry. Jeśli brakuje
-  tłumaczenia, zobaczysz identyfikator oraz ostrzeżenie w dolnym pasku.
-- Ręcznie wskazany folder gry jest zapamiętywany w `game_folder.txt` w katalogu
-  `%APPDATA%\archolos-journal` na Windows lub
-  `$XDG_CONFIG_HOME/archolos-journal` na Linuksie
-  (domyślnie `~/.config/archolos-journal`). Usuń ten plik, aby wrócić
-  do wykrywania folderu przez Steam.
-- Projekt nie zawiera plików gry ani zapisów. Program nie wysyła danych
-  przez sieć.
-
-## Testy
-
-`python3 -m unittest -v` uruchamia testy na sztucznych danych. Aby dodać test
-okna, ustaw zmienną środowiskową `TEST_GUI=1` i uruchom testy w sesji graficznej.
-
-## Budowanie
-
-Program buduje się na systemie, na którym ma działać. W środowisku wirtualnym
-z Tkinterem zainstaluj zależności i uruchom skrypt. Wynik trafi do `dist`.
+### Testy
 
 ```sh
-python -m pip install -r requirements-build.txt
-python tools/build.py
+python3 -m unittest -v
 ```
 
-Na Linuksie skrypt pobiera narzędzia AppImage i sprawdza ich sumy SHA-256.
-AppImage wymaga glibc co najmniej tak nowego, jak w systemie, na którym powstał.
-Plik do udostępniania najlepiej więc budować na starszej dystrybucji. Workflow
-`.github/workflows/release.yml` używa Ubuntu 22.04 i publikuje wydanie
-po wypchnięciu tagu w formacie `v1.2.3`.
+Zmienna środowiskowa `TEST_GUI=1` włącza także testy okna.
+
+### Budowanie
+
+```sh
+python3 -m pip install -r requirements-build.txt
+python3 tools/build.py
+```
+
+Polecenia najlepiej uruchomić w środowisku wirtualnym. Wynik trafia do `dist/`:
+na Windows powstaje EXE, na Linuksie AppImage. AppImage zbudowany lokalnie może
+nie działać na starszych dystrybucjach, dlatego wydania buduje GitHub Actions
+na Ubuntu 22.04. Wypchnięcie tagu, np. `v1.2.3`, uruchamia testy i publikuje
+nowe wydanie.
+
+### Jak działa odczyt
+
+- Zapisy pochodzą z katalogów `saves_thechroniclesofmyrtana_motd`
+  i `saves_thechroniclesofmyrtana_motd_hardcore`. Katalog `current` jest pomijany.
+- O kolejności zapisów decyduje data z `SAVEINFO.SAV`, a w razie jej braku data
+  modyfikacji pliku.
+- Dziennik w `SAVEDAT.SAV` zawiera głównie identyfikatory. Ich polskie teksty
+  program bierze z `Data/KM_ScriptsPL.mod`.
+- Ręcznie wybrany folder gry jest zapisany w `game_folder.txt`
+  w `%APPDATA%\archolos-journal` lub `~/.config/archolos-journal`. Usunięcie
+  pliku przywraca wykrywanie przez Steam.
 
 ## Licencja
 
-Kod narzędzia jest dostępny na [licencji MIT](LICENSE). Projekt nie jest
-powiązany z twórcami gry.
+Kod jest dostępny na [licencji MIT](LICENSE). Projekt nie jest powiązany
+z twórcami gry i nie zawiera jej plików.
